@@ -107,6 +107,7 @@ dialog button{margin-top:12px}
 .set.sp .icon{background:linear-gradient(135deg,#ff6ec4,#7873f5,#4ade80,#ffe566)}
 .icon .emo{font-size:2rem;font-style:normal}
 #pack.special .part{background-image:linear-gradient(105deg,transparent 35%,#fffb 48%,transparent 60%),linear-gradient(135deg,#ff6ec4,#7873f5 35%,#22c1c3 65%,#ffb347)}
+#qty button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);font-weight:700}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -114,7 +115,7 @@ dialog button{margin-top:12px}
 <body>
 <main>
   <h1>เปิดซองการ์ดโปเกมอน</h1>
-  <p class="sub">ข้อมูลการ์ดจริงจาก TCGdex API · v10</p>
+  <p class="sub">ข้อมูลการ์ดจริงจาก TCGdex API · v11</p>
   <div class="bar">
     <button id="tabOpen" aria-selected="true">เปิดซอง</button>
     <button id="tabCol" aria-selected="false">คอลเลกชัน (<span id="count">0</span>)</button>
@@ -127,6 +128,7 @@ dialog button{margin-top:12px}
     </fieldset>
     <select id="sets" hidden></select>
     <div class="opts">
+      <span id="qty" class="opts" style="margin:0"><span>จำนวนซอง</span><button type="button" data-n="1" aria-pressed="true">1</button><button type="button" data-n="3" aria-pressed="false">3</button><button type="button" data-n="5" aria-pressed="false">5</button><button type="button" data-n="10" aria-pressed="false">10</button></span>
       <button id="god" type="button" aria-pressed="false">✨ โหมด God Pack: ปิด</button>
     </div>
     <button id="pack" disabled aria-label="ฉีกซอง">
@@ -353,7 +355,7 @@ async function loadSet(id) {
   return cache[id] = cards;
 }
 
-let godMode = false, isGod = false;
+let godMode = false, isGod = false, qty = 1;
 // God Pack: ทุกใบเป็นระดับสูง ถ้าชุดมีไม่พอ เติมด้วยใบหายากรองลงมา
 function drawGod(cards) {
   const mix = a => a.map(c => [Math.random(), c]).sort((x,y) => x[0] - y[0]).map(x => x[1]);
@@ -385,12 +387,12 @@ function confetti() {
   }
 }
 
-function summary(pack) {
-  const open = pack.filter((c,i) => $("cards").children[i].querySelector(".open"));
+function summary(pack, packs) {
+  const open = pack;
   const total = u => open.reduce((s,c) => s + (c.price?.u === u ? c.price.v : 0), 0);
   const best = open.filter(c => c.price).sort((a,b) => b.price.v - a.price.v)[0];
   $("sum").replaceChildren(
-    el("div", {textContent:`มูลค่าซองนี้ $${total("$").toFixed(2)}${total("€") ? ` + €${total("€").toFixed(2)}` : ""} (${open.length}/${pack.length} ใบ)`}),
+    el("div", {textContent:`มูลค่า ${packs} ซอง $${total("$").toFixed(2)}${total("€") ? ` + €${total("€").toFixed(2)}` : ""} (${open.length} ใบ)`}),
     best && el("div", {className:"mute", textContent:`แพงสุด: ${best.name} ${money(best.price)}`}) || "");
 }
 
@@ -404,12 +406,14 @@ async function openPack() {
   navigator.vibrate?.(80);
   try {
     const [cards] = await Promise.all([loadSet($("sets").value), wait(600)]);
-    const pack = isGod ? drawGod(cards) : draw(cards);
+    const packs = Array.from({length:qty}, () => isGod ? drawGod(cards) : draw(cards));
     $("status").textContent = "";
     $("pack").classList.add("drop");
     await wait(500);
     $("pack").hidden = true;
-    await reveal(pack);
+    for (let k = 0; k < packs.length; k++)
+      if (await reveal(packs[k], packs.length > 1 ? `ซองที่ ${k+1}/${packs.length} · ` : "")) break;
+    const pack = packs.flat();
     pack.forEach((c,i) => {
       const tag = el("span", {className:"tag"});
       const b = el("button", {className: "card open" + (tier(c) === 3 ? " hit" : ""), ariaLabel:c.name},
@@ -417,15 +421,15 @@ async function openPack() {
       b.onclick = () => detail(c);
       tag.textContent = money(c.price);
       const slot = el("div", {className:"slot"}, b, tag);
-      slot.style.animationDelay = i * 70 + "ms";
+      slot.style.animationDelay = Math.min(i, 20) * 50 + "ms";
       $("cards").append(slot);
       const o = store.col[c.id];
       store.col[c.id] = {...c, n: (o?.n || 0) + 1};
     });
-    store.packs++;
+    store.packs += packs.length;
     save();
     stats();
-    summary(pack);
+    summary(pack, packs.length);
     $("actions").hidden = false;
     $("status").textContent = (isGod ? "✨ GOD PACK! " : "") + "แตะการ์ดเพื่อดูแบบ 3D";
   } catch (e) {
@@ -519,9 +523,9 @@ function detail(c) {
 }
 
 // เปิดการ์ดเป็นกอง ปัดใบบนออกทีละใบ
-function reveal(pack) {
+function reveal(pack, label = "") {
   return new Promise(done => {
-    let i = 0, x0 = null, y0 = 0, dx = 0, dy = 0, lock = false;
+    let skipped = false, i = 0, x0 = null, y0 = 0, dx = 0, dy = 0, lock = false;
     const st = $("stack"), dlg = $("reveal");
     const nodes = pack.map((c,n) => {
       const d = el("div", {className:"sc"}, art(c, "high"));
@@ -532,7 +536,7 @@ function reveal(pack) {
     const info = () => {
       const c = pack[i];
       nodes.forEach((d,n) => { d.style.visibility = n > i + 1 ? "hidden" : ""; d.classList.toggle("hit", n === i && tier(c) === 3); });
-      $("rcount").textContent = `ใบที่ ${i+1} / ${pack.length}`;
+      $("rcount").textContent = `${label}ใบที่ ${i+1} / ${pack.length}`;
       $("rinfo").replaceChildren(el("div", {textContent:`${c.name} · ${c.rarity}`}), el("div", {id:"rprice", textContent:money(c.price)}));
       if (tier(c) === 3) navigator.vibrate?.(40);
     };
@@ -561,9 +565,9 @@ function reveal(pack) {
     };
     st.onpointercancel = () => { x0 = null; nodes[i].classList.remove("moving"); nodes[i].style.transform = ""; };
     st.onkeydown = e => { if (["Enter"," ","ArrowRight"].includes(e.key)) { e.preventDefault(); next(); } };
-    $("skip").onclick = () => dlg.close();
+    $("skip").onclick = () => { skipped = true; dlg.close(); };
     $("r3d").onclick = () => { if (!lock) detail(pack[i]); };
-    dlg.onclose = () => done();
+    dlg.onclose = () => done(skipped);
     dlg.showModal();
     st.focus();
     info();
@@ -668,6 +672,12 @@ async function loadPackInfo(id) {
 }
 
 try { localStorage.removeItem("pkback"); Object.keys(localStorage).filter(k => k.startsWith("pkart:")).forEach(k => localStorage.removeItem(k)); } catch {}
+$("qty").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b || busy) return;
+  qty = +b.dataset.n;
+  [...$("qty").querySelectorAll("button")].forEach(x => x.ariaPressed = x === b);
+};
 stats();
 loadSets();
 </script>
