@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#10132b">
+<link rel="icon" href="icon-192.png">
+<title>เปิดซองการ์ดโปเกมอน</title>
+<style>
+:root{--bg:#10132b;--panel:#1b2045;--ink:#f4f5ff;--mute:#a4aad6;--gold:#ffcb05;--blue:#3b6fd8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at 50% 0,#2a3270,var(--bg) 65%) fixed;color:var(--ink);font-family:system-ui,"Noto Sans Thai",sans-serif;min-height:100vh;padding:16px}
+main{max-width:960px;margin:auto;text-align:center}
+h1{color:var(--gold);font-size:1.7rem;margin:8px 0 4px}
+p.sub,.mute{color:var(--mute);font-size:.9rem}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+select,button{font:inherit;border-radius:10px;border:1px solid #444c8c;background:var(--panel);color:var(--ink);padding:10px 14px;max-width:100%}
+button{cursor:pointer}
+button.main{background:var(--gold);color:#1a1a2e;border:0;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+button[aria-selected=true]{border-color:var(--gold);color:var(--gold)}
+#status{min-height:1.5em;margin:8px}
+progress{width:min(320px,90%);accent-color:var(--gold)}
+#pack{width:220px;height:350px;margin:24px auto 12px;position:relative;display:block;border:0;background:none;padding:0;color:#fff;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#pack:disabled{opacity:1}
+.part{position:absolute;left:0;right:0;background:linear-gradient(105deg,transparent 35%,#fff5 48%,transparent 60%),linear-gradient(135deg,#e3350d,#7b2ff7 50%,#3b6fd8);background-size:100% 350px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;filter:drop-shadow(0 8px 14px #0008)}
+#flap{top:0;height:72px;touch-action:none;cursor:grab;z-index:2;transform-origin:100% 100%;border-radius:8px 8px 0 0;clip-path:polygon(0 6px,5% 0,10% 6px,15% 0,20% 6px,25% 0,30% 6px,35% 0,40% 6px,45% 0,50% 6px,55% 0,60% 6px,65% 0,70% 6px,75% 0,80% 6px,85% 0,90% 6px,95% 0,100% 6px,100% 100%,0 100%);font-weight:700}
+#body{top:72px;bottom:0;background-position:0 -72px;border-radius:0 0 8px 8px;padding:16px}
+#body img{max-width:100%;max-height:90px;pointer-events:none}
+#cut{position:absolute;top:70px;left:0;height:4px;width:0;background:#fff;box-shadow:0 0 12px 4px var(--gold);z-index:3;opacity:0}
+#pack.drag #cut,#pack.torn #cut{opacity:1}
+#flap,#body{transition:transform .5s,opacity .5s}
+#pack.drag #flap{transition:none}
+#pack.torn #flap{transform:translate(90px,-130px) rotate(55deg)!important;opacity:0}
+#pack.torn #cut{width:100%!important}
+#pack.torn #body{clip-path:polygon(0 0,8% 9px,17% 1px,29% 11px,41% 2px,52% 10px,64% 0,76% 9px,88% 2px,100% 8px,100% 100%,0 100%)}
+#pack.drop #body{transform:translateY(140px) scale(.9);opacity:0}
+#pack.drop #cut{display:none}
+.bit{position:absolute;top:70px;width:7px;height:10px;pointer-events:none;z-index:4;animation:bit .7s ease-out forwards}
+@keyframes bit{to{transform:translate(var(--x),var(--y)) rotate(400deg);opacity:0}}
+.slot{animation:pop .45s backwards}
+@keyframes pop{from{transform:translateY(-60px) scale(.6);opacity:0}}
+.slot .card{display:block;width:100%}
+.tag{display:block;margin-top:5px;font-weight:700;color:var(--gold);min-height:1.4em;font-size:.9rem}
+#sum{font-size:1.15rem;font-weight:700;color:var(--gold);margin:10px}
+table{width:100%;border-collapse:collapse;margin:8px 0;font-size:.88rem;text-align:left}
+td{padding:5px 3px;border-bottom:1px solid #444c8c;vertical-align:top}
+td:last-child{text-align:right}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:16px 0}
+.card{aspect-ratio:63/88;perspective:900px;border:0;padding:0;background:none;position:relative}
+.inner{position:absolute;inset:0;transition:transform .55s;transform-style:preserve-3d}
+.card.open .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:9px;overflow:hidden;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:.85rem}
+.back{background:radial-gradient(circle,#fff 0 9%,#222 10% 13%,transparent 14%),linear-gradient(#e3350d 0 48%,#222 48% 52%,#eee 52%);border:6px solid var(--blue)}
+.front{transform:rotateY(180deg);background:var(--panel);padding:0}
+.front img{width:100%;height:100%;object-fit:cover}
+.card.open.hit{filter:drop-shadow(0 0 10px var(--gold))}
+.card.hit.open .front::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#fff6 45%,#7ff4 52%,transparent 65%);background-size:250% 100%;animation:shine 2.4s linear infinite}
+@keyframes shine{from{background-position:150% 0}to{background-position:-100% 0}}
+dialog{max-height:96vh;overflow:auto;margin:auto;background:var(--panel);color:var(--ink);border:1px solid #444c8c;border-radius:14px;padding:16px;width:min(360px,94vw);text-align:center}
+dialog::backdrop{background:#000c}
+dialog img{width:100%;border-radius:12px;margin-bottom:10px}
+dialog button{margin-top:12px}
+#picker{border:0;min-width:0;margin:12px 0}
+#find{font:inherit;width:min(320px,100%);padding:10px 14px;border-radius:10px;border:1px solid #444c8c;background:var(--panel);color:var(--ink)}
+#strip{display:flex;gap:10px;overflow-x:auto;padding:12px 2px;scroll-snap-type:x proximity}
+.set{flex:0 0 104px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 6px;font-size:.75rem;line-height:1.3}
+.set[aria-pressed=true]{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.icon{width:62px;height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 4px;background:linear-gradient(135deg,hsl(var(--h) 75% 48%),hsl(calc(var(--h) + 70) 70% 32%));clip-path:polygon(0 4px,12% 0,25% 4px,37% 0,50% 4px,62% 0,75% 4px,87% 0,100% 4px,100% calc(100% - 4px),87% 100%,75% calc(100% - 4px),62% 100%,50% calc(100% - 4px),37% 100%,25% calc(100% - 4px),12% 100%,0 calc(100% - 4px))}
+.icon img{max-width:100%;max-height:30px;object-fit:contain}
+.ball{width:24px;height:24px;border-radius:50%;border:2px solid #222;background:radial-gradient(circle,#fff 0 3px,#222 4px 5px,transparent 6px),linear-gradient(#e3350d 0 45%,#222 45% 55%,#fff 55%)}
+.opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.opts button,.opts label{font-size:.85rem;border-radius:10px;border:1px solid #444c8c;background:var(--panel);padding:9px 12px;cursor:pointer}
+#god[aria-pressed=true]{background:linear-gradient(110deg,#b8860b,#ffe566,#b8860b);color:#221800;border-color:#ffe566;font-weight:700}
+#pack.god .part{background-image:linear-gradient(105deg,transparent 35%,#fffc 48%,transparent 60%),linear-gradient(135deg,#8a6100,#ffe566 45%,#c99700 70%,#fff2a8);color:#2a1c00}
+#pack.god{animation:glow 1.2s ease-in-out infinite alternate}
+@keyframes glow{from{filter:drop-shadow(0 0 4px #ffcb05)}to{filter:drop-shadow(0 0 22px #ffe566)}}
+#pack.photo #body,#pack.photo.god #body,#pack.photo #flap,#pack.photo.god #flap{background-image:var(--art);background-size:100% 350px;background-repeat:no-repeat}
+#pack.photo #flap{background-position:0 0;font-size:.8rem;text-shadow:0 1px 4px #000,0 0 8px #000}
+#pack.photo #body{background-position:0 -72px}
+#pack.photo #body>*{display:none}
+#reveal{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border:0;border-radius:0;background:#080a18f5;overflow:hidden;padding:14px}
+#reveal[open]{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+#stack{position:relative;width:min(300px,82vw,44vh);aspect-ratio:63/88;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.sc{position:absolute;inset:0;border-radius:14px;overflow:hidden;background:var(--panel);box-shadow:0 6px 20px #000a;display:flex;align-items:center;justify-content:center;transition:transform .3s,opacity .3s}
+.sc img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.sc.moving{transition:none}
+.sc.hit{box-shadow:0 0 30px 6px var(--gold)}
+#rinfo{min-height:3.2em;font-weight:700}
+#rprice{color:var(--gold);font-size:1.5rem}
+.year{color:var(--gold)}
+#release{font-weight:700;margin-top:6px}
+.view{perspective:1100px;padding:22px 0;display:flex;justify-content:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.c3{width:min(250px,66vw,34vh);aspect-ratio:63/88;position:relative;transform-style:preserve-3d}
+.f3{position:absolute;inset:0;border-radius:12px;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center;background-color:var(--panel)}
+.view .f3 img{width:100%;height:100%;margin:0;border-radius:0;object-fit:cover;pointer-events:none}
+.f3.fr{transform:translateZ(4px)}
+.f3.bk{transform:rotateY(180deg) translateZ(4px)}
+.f3::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#fff5 48%,transparent 66%) var(--gx,50%) 0/250% 100%;pointer-events:none}
+.side{position:absolute;background:repeating-linear-gradient(90deg,#f5f1e4 0 2px,#bdb7a4 2px 3px)}
+.side.l,.side.r{width:8px;top:11px;bottom:11px;left:calc(50% - 4px)}
+.side.t,.side.b{height:8px;left:11px;right:11px;top:calc(50% - 4px);background:#ddd8c6}
+.angles{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.angles button{margin:0;font-size:.85rem;padding:8px 12px}
+.set.sp{border-color:#c9a2ff;background:linear-gradient(160deg,#3a2468,#1b2045)}
+.set.sp .icon{background:linear-gradient(135deg,#ff6ec4,#7873f5,#4ade80,#ffe566)}
+.icon .emo{font-size:2rem;font-style:normal}
+#pack.special .part{background-image:linear-gradient(105deg,transparent 35%,#fffb 48%,transparent 60%),linear-gradient(135deg,#ff6ec4,#7873f5 35%,#22c1c3 65%,#ffb347)}
+#qty button[aria-pressed=true]{border-color:var(--gold);color:var(--gold);font-weight:700}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>เปิดซองการ์ดโปเกมอน</h1>
+  <p class="sub">ข้อมูลการ์ดจริงจาก TCGdex API · v11</p>
+  <div class="bar">
+    <button id="tabOpen" aria-selected="true">เปิดซอง</button>
+    <button id="tabCol" aria-selected="false">คอลเลกชัน (<span id="count">0</span>)</button>
+  </div>
+
+  <section id="viewOpen">
+    <fieldset id="picker" disabled>
+      <input id="find" type="search" placeholder="ค้นหาชื่อชุด หรือปี เช่น 2023" aria-label="ค้นหาชุดการ์ด">
+      <div id="strip"></div>
+    </fieldset>
+    <select id="sets" hidden></select>
+    <div class="opts">
+      <span id="qty" class="opts" style="margin:0"><span>จำนวนซอง</span><button type="button" data-n="1" aria-pressed="true">1</button><button type="button" data-n="3" aria-pressed="false">3</button><button type="button" data-n="5" aria-pressed="false">5</button><button type="button" data-n="10" aria-pressed="false">10</button></span>
+      <button id="god" type="button" aria-pressed="false">✨ โหมด God Pack: ปิด</button>
+    </div>
+    <button id="pack" disabled aria-label="ฉีกซอง">
+      <span class="part" id="flap">ลากตรงนี้ ✂ →</span>
+      <span id="cut"></span>
+      <span class="part" id="body"><img id="logo" alt="" hidden><strong id="packName">Pokémon TCG</strong><span>ปัดแถบบนจากซ้ายไปขวาเพื่อฉีก</span></span>
+    </button>
+    <div id="release"></div>
+    <div id="status" role="status"></div>
+    <progress id="prog" hidden></progress>
+    <div class="bar" id="actions" hidden>
+      <button id="again" class="main">เปิดซองใหม่</button>
+    </div>
+    <div id="sum" aria-live="polite"></div>
+    <div class="grid" id="cards"></div>
+    <p class="mute">เปิดแล้ว <span id="packs">0</span> ซอง · อัตราการออกการ์ดเป็นการจำลอง ไม่ใช่อัตราจริง</p>
+  </section>
+
+  <section id="viewCol" hidden>
+    <div class="bar"><span id="total"></span><button id="clear">ล้างคอลเลกชัน</button></div>
+    <div class="grid" id="col"></div>
+  </section>
+</main>
+
+<dialog id="reveal" aria-label="เปิดการ์ดทีละใบ">
+  <div id="rcount"></div>
+  <div id="stack" tabindex="0"></div>
+  <div id="rinfo" aria-live="polite"></div>
+  <div class="mute">ปัดการ์ดออกเพื่อดูใบถัดไป</div>
+  <div class="bar" style="margin:0"><button id="r3d" type="button">🔄 ดูแบบ 3D</button><button id="skip" type="button">ข้ามไปดูทั้งหมด</button></div>
+</dialog>
+
+<dialog id="dlg"><div id="detail"></div><button id="close">ปิด</button></dialog>
+
+<script>
+const API = "https://api.tcgdex.net/v2/en";
+const $ = id => document.getElementById(id);
+// ซองพิเศษที่แต่งขึ้นเอง: รวมการ์ดจริงข้ามชุดตามชื่อโปเกมอน
+const SPECIALS = [
+  {id:"sp:pikachu", name:"รวมพลพิคาชู", emo:"⚡", q:"pikachu"},
+  {id:"sp:charizard", name:"ตำนานลิซาร์ดอน", emo:"🔥", q:"charizard"},
+  {id:"sp:eevee", name:"ครอบครัวอีวุย", emo:"🦊", q:"eq:Eevee|Vaporeon|Jolteon|Flareon|Espeon|Umbreon|Leafeon|Glaceon|Sylveon"},
+  {id:"sp:legend", name:"เทพในตำนาน", emo:"👑", q:"eq:Mew|Mewtwo|Lugia|Ho-Oh|Rayquaza|Arceus|Giratina|Kyogre|Groudon"},
+  {id:"sp:ghost", name:"คืนผีหลอก", emo:"👻", q:"eq:Gastly|Haunter|Gengar|Mimikyu|Misdreavus|Chandelure"}
+];
+let pocketIds = new Set();
+const cache = {};            // setId -> {set, cards}
+let store = {col:{}, packs:0}, busy = false, setList = [];
+try { store = JSON.parse(localStorage.getItem("pkpack")) || store; } catch {}
+const save = () => { try { localStorage.setItem("pkpack", JSON.stringify(store)); } catch {} };
+
+// ใช้ XMLHttpRequest เลี่ยง fetch ที่หน้าพรีวิวบางแอปดัดแปลงไว้
+function request(url) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open("GET", url);
+    x.timeout = 15000;
+    x.onload = () => {
+      if (x.status !== 200) return no(new Error("HTTP " + x.status));
+      try { ok(JSON.parse(x.responseText)); } catch { no(new Error("ข้อมูลจาก API ไม่ถูกต้อง")); }
+    };
+    x.onerror = () => no(new Error("เชื่อมต่อ API ไม่ได้ ลองเปิดไฟล์ใน Chrome"));
+    x.ontimeout = () => no(new Error("หมดเวลารอ API"));
+    x.send();
+  });
+}
+
+async function get(path, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await request(API + path);
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise(f => setTimeout(f, 600 * i));
+    }
+  }
+}
+
+function el(tag, props = {}, ...kids) {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(Boolean));
+  return n;
+}
+
+function art(c, q = "low") {
+  if (!c.image) return el("span", {textContent: c.name});
+  const img = el("img", {src: `${c.image}/${q}.webp`, alt: c.name, loading: "lazy"});
+  img.onerror = () => img.replaceWith(el("span", {textContent: c.name}));
+  return img;
+}
+
+// ราคา: TCGplayer (USD) ก่อน ถ้าไม่มีใช้ Cardmarket (EUR)
+function prices(p) {
+  const out = [];
+  for (const [k, x] of Object.entries(p?.tcgplayer || {}))
+    if (x?.marketPrice > 0) out.push({k:"TCGplayer " + k, v:x.marketPrice, u:"$"});
+  const m = p?.cardmarket;
+  for (const [k, n] of [["trend","Cardmarket"],["trend-holo","Cardmarket holo"]])
+    if (m?.[k] > 0) out.push({k:n, v:m[k], u:"€"});
+  return out;
+}
+function price(p) {
+  const all = prices(p), usd = all.filter(x => x.u === "$");
+  return (usd.length ? usd : all).sort((a,b) => a.v - b.v)[0] || null;
+}
+const money = p => p ? p.u + p.v.toFixed(2) : "ไม่มีราคา";
+
+const slim = c => ({id:c.id, name:c.name, image:c.image, rarity:c.rarity || "None", hp:c.hp,
+  types:c.types, localId:c.localId, set:c.set?.name, illustrator:c.illustrator,
+  attacks:c.attacks, weaknesses:c.weaknesses, retreat:c.retreat, stage:c.stage,
+  price:price(c.pricing), prices:prices(c.pricing)});
+
+function tier(c) {
+  const r = c.rarity.toLowerCase();
+  if (r === "common" || r === "none") return 0;
+  if (r === "uncommon") return 1;
+  if (r === "rare") return 2;
+  return 3;                  // Holo / Ultra / Secret ฯลฯ
+}
+
+async function loadSets() {
+  $("status").textContent = "กำลังโหลดชุดการ์ด…";
+  try {
+    const [sets, pocket] = await Promise.all([get("/sets"), get("/series/tcgp").catch(() => ({sets:[]}))]);
+    const skip = pocketIds = new Set((pocket.sets || []).map(s => s.id));
+    const list = [...SPECIALS, ...sets.filter(s => !skip.has(s.id) && s.cardCount?.total >= 50).reverse()];
+    $("sets").replaceChildren(...list.map(s => new Option(s.name, s.id)));
+    const fav = SPECIALS[0].id;
+    if (fav) $("sets").value = fav;
+    renderSets(list);
+    $("picker").disabled = false;
+    showPack(list);
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").replaceChildren(`โหลดไม่สำเร็จ (${e.message}) `, el("button", {textContent:"ลองใหม่", onclick:loadSets}));
+  }
+}
+
+// ไอคอนซอง: โลโก้ชุด > สัญลักษณ์ชุด > โปเกบอล
+function packIcon(s, i) {
+  const box = el("span", {className:"icon"});
+  if (s.emo) { box.append(el("i", {className:"emo", textContent:s.emo})); return box; }
+  box.style.setProperty("--h", (i * 47) % 360);
+  const urls = [s.logo, s.symbol].filter(Boolean).map(u => u + ".webp");
+  const ball = el("span", {className:"ball"});
+  if (!urls.length) { box.append(ball); return box; }
+  const img = el("img", {alt:"", loading:"lazy", src:urls.shift()});
+  img.onerror = () => urls.length ? img.src = urls.shift() : img.replaceWith(ball);
+  box.append(img, ball.cloneNode());
+  return box;
+}
+
+function renderSets(list) {
+  $("strip").replaceChildren(...list.map((s,i) => {
+    const b = el("button", {className:"set" + (s.q ? " sp" : ""), type:"button"}, packIcon(s,i), el("span", {textContent:s.name}), el("strong", {className:"year", textContent:"…"}));
+    b.dataset.id = s.id;
+    b.onclick = () => { $("sets").value = s.id; showPack(list); };
+    return b;
+  }));
+  $("find").oninput = filterSets;
+  [...$("strip").children].forEach(showYear);
+  loadYears();
+}
+
+function markSet() {
+  for (const b of $("strip").children) {
+    const on = b.dataset.id === $("sets").value;
+    b.ariaPressed = on;
+    if (on) $("strip").scrollLeft += b.getBoundingClientRect().left - $("strip").getBoundingClientRect().left - ($("strip").clientWidth - b.offsetWidth) / 2;
+  }
+}
+
+function showPack(list) {
+  setList = list;
+  resetPack();
+  markSet();
+  loadPackInfo($("sets").value);
+  const s = list.find(x => x.id === $("sets").value);
+  $("packName").textContent = s.name;
+  $("logo").hidden = !s.logo;
+  if (s.logo) $("logo").src = s.logo + ".webp";
+  $("logo").onerror = () => $("logo").hidden = true;
+  $("pack").hidden = false;
+  $("pack").disabled = false;
+  $("cards").replaceChildren();
+  $("sum").textContent = "";
+  $("status").textContent = "";
+  $("actions").hidden = true;
+}
+
+function resetPack() {
+  isGod = godMode;
+  $("pack").className = isGod ? "god" : $("sets").value.startsWith("sp:") ? "special" : "";
+  $("flap").style.transform = "";
+  $("cut").style.width = "0";
+}
+
+// โหลดรายละเอียดทุกใบในชุดครั้งแรก เพื่อรู้ความหายากจริง
+async function loadSet(id) {
+  if (cache[id]) return cache[id];
+  const sp = SPECIALS.find(x => x.id === id);
+  let briefs;
+  if (sp) {
+    const found = await get("/cards?name=" + encodeURIComponent(sp.q));
+    // ตัดการ์ดจากเกมมือถือและใบที่ไม่มีรูป แล้วสุ่มมาไม่เกิน 90 ใบ
+    briefs = found.filter(c => c.image && !pocketIds.has(c.id.slice(0, c.id.lastIndexOf("-"))))
+      .map(c => [Math.random(), c]).sort((a,b) => a[0] - b[0]).slice(0, 90).map(x => x[1]);
+    if (!briefs.length) throw new Error("ไม่พบการ์ดสำหรับซองนี้");
+  } else briefs = (await get("/sets/" + encodeURIComponent(id))).cards;
+  const queue = [...briefs], cards = [];
+  const total = queue.length;
+  let done = 0;
+  Object.assign($("prog"), {hidden:false, max:total, value:0});
+  await Promise.all(Array.from({length:10}, async () => {
+    while (queue.length) {
+      const b = queue.pop();
+      try { cards.push(slim(await get("/cards/" + encodeURIComponent(b.id), 2))); } catch {}
+      $("prog").value = ++done;
+      $("status").textContent = `กำลังโหลดการ์ด ${done}/${total}`;
+    }
+  }));
+  $("prog").hidden = true;
+  if (cards.length < total * 0.9) throw new Error("โหลดการ์ดได้ไม่ครบ");
+  return cache[id] = cards;
+}
+
+let godMode = false, isGod = false, qty = 1;
+// God Pack: ทุกใบเป็นระดับสูง ถ้าชุดมีไม่พอ เติมด้วยใบหายากรองลงมา
+function drawGod(cards) {
+  const mix = a => a.map(c => [Math.random(), c]).sort((x,y) => x[0] - y[0]).map(x => x[1]);
+  return [3,2,1,0].flatMap(t => mix(cards.filter(c => tier(c) === t))).slice(0, 10).reverse();
+}
+
+function draw(cards) {
+  const used = new Set();
+  const pick = t => {
+    let pool = cards.filter(c => tier(c) === t && !used.has(c.id));
+    if (!pool.length) pool = cards.filter(c => !used.has(c.id));
+    const c = pool[Math.random() * pool.length | 0];
+    used.add(c.id);
+    return c;
+  };
+  const x = Math.random();
+  const slots = $("sets").value.startsWith("sp:") ? [0,0,0,1,1,1,2,3,3,3] : [0,0,0,0,0,0,1,1,1, x < .35 ? 3 : 2];
+  return slots.map(pick).filter(Boolean);
+}
+
+const wait = ms => new Promise(f => setTimeout(f, ms));
+
+function confetti() {
+  for (let i = 0; i < 24; i++) {
+    const b = el("span", {className:"bit"});
+    b.style.cssText = `left:${Math.random()*100}%;background:${["#ffcb05","#fff","#e3350d","#6cf"][i%4]};--x:${Math.random()*160-80}px;--y:${Math.random()*220-150}px`;
+    $("pack").append(b);
+    setTimeout(() => b.remove(), 750);
+  }
+}
+
+function summary(pack, packs) {
+  const open = pack;
+  const total = u => open.reduce((s,c) => s + (c.price?.u === u ? c.price.v : 0), 0);
+  const best = open.filter(c => c.price).sort((a,b) => b.price.v - a.price.v)[0];
+  $("sum").replaceChildren(
+    el("div", {textContent:`มูลค่า ${packs} ซอง $${total("$").toFixed(2)}${total("€") ? ` + €${total("€").toFixed(2)}` : ""} (${open.length} ใบ)`}),
+    best && el("div", {className:"mute", textContent:`แพงสุด: ${best.name} ${money(best.price)}`}) || "");
+}
+
+async function openPack() {
+  if (busy) return;
+  busy = true;
+  $("pack").disabled = $("picker").disabled = true;
+  $("pack").classList.add("torn");
+  $("god").disabled = true;
+  confetti();
+  navigator.vibrate?.(80);
+  try {
+    const [cards] = await Promise.all([loadSet($("sets").value), wait(600)]);
+    const packs = Array.from({length:qty}, () => isGod ? drawGod(cards) : draw(cards));
+    $("status").textContent = "";
+    $("pack").classList.add("drop");
+    await wait(500);
+    $("pack").hidden = true;
+    for (let k = 0; k < packs.length; k++)
+      if (await reveal(packs[k], packs.length > 1 ? `ซองที่ ${k+1}/${packs.length} · ` : "")) break;
+    const pack = packs.flat();
+    pack.forEach((c,i) => {
+      const tag = el("span", {className:"tag"});
+      const b = el("button", {className: "card open" + (tier(c) === 3 ? " hit" : ""), ariaLabel:c.name},
+        el("div", {className:"inner"}, el("div", {className:"face back"}), el("div", {className:"face front"}, art(c))));
+      b.onclick = () => detail(c);
+      tag.textContent = money(c.price);
+      const slot = el("div", {className:"slot"}, b, tag);
+      slot.style.animationDelay = Math.min(i, 20) * 50 + "ms";
+      $("cards").append(slot);
+      const o = store.col[c.id];
+      store.col[c.id] = {...c, n: (o?.n || 0) + 1};
+    });
+    store.packs += packs.length;
+    save();
+    stats();
+    summary(pack, packs.length);
+    $("actions").hidden = false;
+    $("status").textContent = (isGod ? "✨ GOD PACK! " : "") + "แตะการ์ดเพื่อดูแบบ 3D";
+  } catch (e) {
+    $("prog").hidden = true;
+    $("pack").hidden = false;
+    resetPack();
+    $("status").textContent = `เปิดซองไม่สำเร็จ: ${e.message} ลองฉีกซองอีกครั้ง`;
+  }
+  busy = false;
+  $("pack").disabled = $("picker").disabled = $("god").disabled = false;
+}
+
+// ลากนิ้วบนแถบด้านบนเพื่อฉีก ลากเกิน 80% ซองจะขาด
+let startX = null;
+$("flap").onpointerdown = e => {
+  if (busy || $("pack").disabled) return;
+  startX = e.clientX;
+  $("flap").setPointerCapture(e.pointerId);
+  $("pack").classList.add("drag");
+};
+$("flap").onpointermove = e => {
+  if (startX === null) return;
+  const r = Math.max(0, Math.min(1, (e.clientX - startX) / 180));
+  $("cut").style.width = r * 100 + "%";
+  $("flap").style.transform = `translateY(${-r*14}px) rotate(${r*9}deg)`;
+  if (r >= .8) { startX = null; $("pack").classList.remove("drag"); openPack(); }
+};
+$("flap").onpointerup = $("flap").onpointercancel = () => {
+  if (startX === null) return;
+  startX = null;
+  $("pack").classList.remove("drag");
+  resetPack();
+};
+$("pack").onclick = e => { if (e.detail === 0) openPack(); }; // คีย์บอร์ด
+
+// การ์ด 3 มิติ: ลากเพื่อหมุน หรือกดปุ่มเลือกมุม
+let spin = 0;
+function card3d(c) {
+  const card = el("div", {className:"c3"},
+    el("div", {className:"f3 fr"}, art(c, "high")),
+    el("div", {className:"f3 bk back"}));
+  const w = () => card.offsetWidth / 2, h = () => card.offsetHeight / 2;
+  const sides = ["l","r","t","b"].map(k => el("div", {className:"side " + k}));
+  card.append(...sides);
+  const view = el("div", {className:"view", tabIndex:0, ariaLabel:"การ์ด 3 มิติ ลากหรือใช้ปุ่มลูกศรเพื่อหมุน"}, card);
+  let rx = 0, ry = -18, last = null;
+  const paint = () => {
+    sides[0].style.transform = `translateX(${-w()}px) rotateY(-90deg)`;
+    sides[1].style.transform = `translateX(${w()}px) rotateY(90deg)`;
+    sides[2].style.transform = `translateY(${-h()}px) rotateX(90deg)`;
+    sides[3].style.transform = `translateY(${h()}px) rotateX(-90deg)`;
+    card.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+    card.style.setProperty("--gx", (((ry % 180) + 180) % 180) / 1.8 + "%");
+  };
+  const stop = () => { cancelAnimationFrame(spin); spin = 0; auto.textContent = "หมุนอัตโนมัติ"; };
+  const turn = (x, y) => { stop(); card.style.transition = "transform .6s"; rx = x; ry = y; paint(); };
+  view.onpointerdown = e => { stop(); card.style.transition = "none"; last = [e.clientX, e.clientY]; view.setPointerCapture(e.pointerId); };
+  view.onpointermove = e => {
+    if (!last) return;
+    ry += (e.clientX - last[0]) * .7;
+    rx = Math.max(-80, Math.min(80, rx - (e.clientY - last[1]) * .5));
+    last = [e.clientX, e.clientY];
+    paint();
+  };
+  view.onpointerup = view.onpointercancel = () => last = null;
+  view.onkeydown = e => {
+    const d = {ArrowLeft:[0,-15], ArrowRight:[0,15], ArrowUp:[10,0], ArrowDown:[-10,0]}[e.key];
+    if (d) { e.preventDefault(); turn(rx + d[0], ry + d[1]); }
+  };
+  const btn = (t, f) => el("button", {type:"button", textContent:t, onclick:f});
+  const auto = btn("หมุนอัตโนมัติ", () => {
+    if (spin) return stop();
+    card.style.transition = "none";
+    auto.textContent = "หยุดหมุน";
+    const step = () => { ry += 1.2; paint(); spin = requestAnimationFrame(step); };
+    step();
+  });
+  const bar = el("div", {className:"angles"}, btn("หน้า", () => turn(0,0)), btn("ข้าง", () => turn(0,82)), btn("หลัง", () => turn(0,180)), auto);
+  requestAnimationFrame(paint);
+  return el("div", {}, view, bar);
+}
+
+function detail(c) {
+  cancelAnimationFrame(spin); spin = 0;
+  const line = t => el("p", {textContent:t});
+  $("detail").replaceChildren(card3d(c), el("h2", {textContent:c.name}),
+    line(`${c.set || ""} · #${c.localId} · ${c.rarity}`),
+    el("p", {id:"rprice", textContent:money(c.price)}));
+  $("detail").lastChild.removeAttribute("id");
+  $("dlg").showModal();
+}
+
+// เปิดการ์ดเป็นกอง ปัดใบบนออกทีละใบ
+function reveal(pack, label = "") {
+  return new Promise(done => {
+    let skipped = false, i = 0, x0 = null, y0 = 0, dx = 0, dy = 0, lock = false;
+    const st = $("stack"), dlg = $("reveal");
+    const nodes = pack.map((c,n) => {
+      const d = el("div", {className:"sc"}, art(c, "high"));
+      d.style.zIndex = pack.length - n;
+      return d;
+    });
+    st.replaceChildren(...nodes);
+    const info = () => {
+      const c = pack[i];
+      nodes.forEach((d,n) => { d.style.visibility = n > i + 1 ? "hidden" : ""; d.classList.toggle("hit", n === i && tier(c) === 3); });
+      $("rcount").textContent = `${label}ใบที่ ${i+1} / ${pack.length}`;
+      $("rinfo").replaceChildren(el("div", {textContent:`${c.name} · ${c.rarity}`}), el("div", {id:"rprice", textContent:money(c.price)}));
+      if (tier(c) === 3) navigator.vibrate?.(40);
+    };
+    const next = (x = 1, y = 0) => {
+      if (lock || !dlg.open) return;
+      lock = true;
+      const d = nodes[i];
+      d.classList.remove("moving");
+      const k = 600 / (Math.hypot(x,y) || 1);
+      d.style.transform = `translate(${x*k}px,${y*k}px) rotate(${x > 0 ? 25 : -25}deg)`;
+      d.style.opacity = 0;
+      setTimeout(() => {
+        d.remove(); lock = false;
+        if (++i >= pack.length) dlg.close(); else info();
+      }, 280);
+    };
+    st.onpointerdown = e => { if (lock) return; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; st.setPointerCapture(e.pointerId); nodes[i].classList.add("moving"); };
+    st.onpointermove = e => { if (x0 === null) return; dx = e.clientX - x0; dy = e.clientY - y0; nodes[i].style.transform = `translate(${dx}px,${dy}px) rotate(${dx/14}deg)`; };
+    st.onpointerup = () => {
+      if (x0 === null) return;
+      x0 = null;
+      const m = Math.hypot(dx,dy);
+      if (m > 70) next(dx,dy);
+      else if (m < 8) next();
+      else { nodes[i].classList.remove("moving"); nodes[i].style.transform = ""; }
+    };
+    st.onpointercancel = () => { x0 = null; nodes[i].classList.remove("moving"); nodes[i].style.transform = ""; };
+    st.onkeydown = e => { if (["Enter"," ","ArrowRight"].includes(e.key)) { e.preventDefault(); next(); } };
+    $("skip").onclick = () => { skipped = true; dlg.close(); };
+    $("r3d").onclick = () => { if (!lock) detail(pack[i]); };
+    dlg.onclose = () => done(skipped);
+    dlg.showModal();
+    st.focus();
+    info();
+  });
+}
+
+function stats() {
+  const all = Object.values(store.col);
+  $("count").textContent = all.length;
+  $("packs").textContent = store.packs;
+  const sum = u => all.reduce((s,c) => s + (c.price?.u === u ? c.price.v * c.n : 0), 0);
+  $("total").textContent = `มูลค่าประมาณ $${sum("$").toFixed(2)}` + (sum("€") ? ` + €${sum("€").toFixed(2)}` : "");
+}
+
+function tab(col) {
+  $("viewCol").hidden = !col;
+  $("viewOpen").hidden = col;
+  $("tabCol").ariaSelected = col;
+  $("tabOpen").ariaSelected = !col;
+  if (!col) return;
+  const all = Object.values(store.col).sort((a,b) => tier(b) - tier(a) || (b.price?.v || 0) - (a.price?.v || 0));
+  $("col").replaceChildren(...(all.length ? all.map(c =>
+    el("div", {}, el("button", {className:"card open", style:"width:100%", onclick:() => detail(c)},
+      el("div", {className:"inner"}, el("div", {className:"face front"}, art(c)))),
+      el("small", {textContent:"×" + c.n}))) : [el("p", {textContent:"ยังไม่มีการ์ด ลองเปิดซองแรกดู"})]));
+}
+
+$("again").onclick = () => { showPack(setList); $("pack").scrollIntoView({block:"center"}); };
+$("tabOpen").onclick = () => tab(false);
+$("tabCol").onclick = () => tab(true);
+$("close").onclick = () => $("dlg").close();
+$("dlg").onclose = () => { cancelAnimationFrame(spin); spin = 0; };
+$("clear").onclick = e => {
+  const b = e.target;
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "แตะอีกครั้งเพื่อยืนยัน"; return; }
+  delete b.dataset.sure; b.textContent = "ล้างคอลเลกชัน";
+  store = {col:{}, packs:0}; save(); stats(); tab(true);
+};
+$("god").onclick = () => {
+  godMode = !godMode;
+  $("god").ariaPressed = godMode;
+  $("god").textContent = "✨ โหมด God Pack: " + (godMode ? "เปิด" : "ปิด");
+  if (setList.length) showPack(setList);
+};
+
+// รายละเอียดชุด (ปีที่ออก, รูปซองถ้า API มี) เก็บไว้ในเครื่อง
+let meta = {};
+try { meta = JSON.parse(localStorage.getItem("pkmeta")) || {}; } catch {}
+const pending = {};
+function setInfo(id) {
+  if (id.startsWith("sp:")) return Promise.resolve({date:"", art:""});
+  if (meta[id]) return Promise.resolve(meta[id]);
+  return pending[id] ||= get("/sets/" + encodeURIComponent(id), 2).then(set => {
+    meta[id] = {date:set.releaseDate || "", art:set.boosters?.find(b => b.artwork_front)?.artwork_front || ""};
+    try { localStorage.setItem("pkmeta", JSON.stringify(meta)); } catch {}
+    return meta[id];
+  }).finally(() => delete pending[id]);
+}
+function dateText(d) {
+  if (!d) return "ไม่ทราบปี";
+  const [y, m, day] = d.split("-").map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString("th-TH-u-ca-gregory", {day:"numeric", month:"short", year:"numeric"});
+}
+function showYear(b) {
+  if (b.dataset.id.startsWith("sp:")) return void (b.querySelector(".year").textContent = "★ พิเศษ");
+  const d = meta[b.dataset.id]?.date;
+  b.querySelector(".year").textContent = d ? "ปี " + d.slice(0,4) : meta[b.dataset.id] ? "ไม่ทราบปี" : "…";
+}
+function filterSets() {
+  const q = $("find").value.trim().toLowerCase();
+  [...$("strip").children].forEach(b => b.hidden = !b.textContent.toLowerCase().includes(q));
+}
+// ทยอยโหลดปีของทุกชุด ทีละ 4 คำขอ
+function loadYears() {
+  const queue = [...$("strip").children];
+  for (let n = 0; n < 4; n++) (async () => {
+    while (queue.length) {
+      const b = queue.shift();
+      try { await setInfo(b.dataset.id); showYear(b); if ($("find").value) filterSets(); }
+      catch { b.querySelector(".year").textContent = "ไม่ทราบปี"; }
+    }
+  })();
+}
+
+const probe = u => new Promise(ok => { const i = new Image(); i.onload = () => ok(u); i.onerror = () => ok(null); i.src = u; });
+function paintPack(url) {
+  $("pack").classList.toggle("photo", !!url);
+  if (url) $("pack").style.setProperty("--art", `url("${url}")`);
+}
+async function loadPackInfo(id) {
+  paintPack(null);
+  $("release").textContent = "";
+  try {
+    const info = await setInfo(id);
+    if ($("sets").value !== id) return;
+    $("release").textContent = id.startsWith("sp:") ? "★ ซองพิเศษ ไม่มีขายจริง" : "วางจำหน่าย: " + dateText(info.date);
+    const b = [...$("strip").children].find(x => x.dataset.id === id);
+    if (b) showYear(b);
+    const u = info.art && (await probe(info.art) || await probe(info.art + ".webp"));
+    if (u && $("sets").value === id) paintPack(u);
+  } catch {}
+}
+
+try { localStorage.removeItem("pkback"); Object.keys(localStorage).filter(k => k.startsWith("pkart:")).forEach(k => localStorage.removeItem(k)); } catch {}
+$("qty").onclick = e => {
+  const b = e.target.closest("button");
+  if (!b || busy) return;
+  qty = +b.dataset.n;
+  [...$("qty").querySelectorAll("button")].forEach(x => x.ariaPressed = x === b);
+};
+stats();
+loadSets();
+</script>
+</body>
+</html>
